@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dossier — research console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --paper: #F8F4ED;
+  --paper-2: #F1ECE2;
+  --paper-3: #E8E1D2;
+  --ink: #1A1814;
+  --ink-2: #4A453C;
+  --ink-3: #8A8478;
+  --accent: #7A1F2B;
+  --accent-2: #B85563;
+  --line: rgba(26, 24, 20, 0.12);
+  --line-strong: rgba(26, 24, 20, 0.25);
+  --good: #4A6B3A;
+  --warn: #B8651F;
+  --radius: 4px;
+  --radius-lg: 8px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app { display: grid; grid-template-columns: 280px 1fr; height: 100vh; }
+
+/* SIDEBAR */
+.sidebar {
+  background: var(--paper-2);
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-header {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-family: 'Fraunces', serif;
+  font-weight: 400;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-style: italic;
+}
+.brand-mark { color: var(--accent); }
+.brand-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-top: 6px;
+}
+
+.sidebar-section {
+  padding: 14px 22px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.sidebar-section button {
+  background: none; border: none; color: var(--accent);
+  font-family: inherit; font-size: 11px; cursor: pointer;
+  letter-spacing: 0.1em;
+  padding: 2px 4px;
+  transition: opacity 0.15s;
+}
+.sidebar-section button:hover { opacity: 0.6; }
+
+.sidebar-scroll { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+.sidebar-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+
+.list-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 22px;
+  font-size: 13px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background 0.1s;
+  position: relative;
+}
+.list-item:hover { background: var(--paper-3); }
+.list-item.active { background: var(--paper-3); border-left-color: var(--accent); font-weight: 500; }
+.list-item .icon { font-size: 14px; opacity: 0.6; flex-shrink: 0; }
+.list-item .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-item .actions { display: none; gap: 4px; }
+.list-item:hover .actions { display: flex; }
+.icon-btn {
+  background: none; border: none; cursor: pointer; padding: 2px;
+  color: var(--ink-3); font-size: 12px;
+  border-radius: 3px;
+}
+.icon-btn:hover { background: var(--line); color: var(--ink); }
+
+.sidebar-footer {
+  border-top: 1px solid var(--line);
+  padding: 12px 22px;
+  display: flex; gap: 8px;
+}
+.footer-btn {
+  flex: 1;
+  background: none; border: 1px solid var(--line-strong);
+  padding: 8px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--ink-2);
+  border-radius: var(--radius);
+  transition: all 0.15s;
+}
+.footer-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* MAIN */
+.main {
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.topbar {
+  display: flex; align-items: center;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+  min-height: 56px;
+}
+.topbar-title {
+  font-family: 'Fraunces', serif;
+  font-size: 18px;
+  font-weight: 400;
+  flex: 1;
+  cursor: pointer;
+}
+.topbar-title:hover { color: var(--accent); }
+.topbar-title input {
+  font: inherit; background: transparent; border: none;
+  border-bottom: 1px solid var(--ink-3);
+  outline: none; padding: 2px 0;
+  width: 100%; color: var(--ink);
+}
+.status-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  color: var(--ink-2);
+}
+.status-pill.ok { color: var(--good); border-color: var(--good); }
+.status-pill.warn { color: var(--warn); border-color: var(--warn); }
+
+/* FILE CHIPS BAR */
+.context-bar {
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px;
+  flex-wrap: wrap;
+  background: var(--paper-2);
+  min-height: 44px;
+}
+.context-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+.file-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  padding: 4px 8px 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.file-chip .x {
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink-3);
+  padding: 0 2px;
+}
+.file-chip .x:hover { color: var(--accent); }
+.context-empty { font-size: 12px; color: var(--ink-3); font-style: italic; }
+
+/* CHAT */
+.chat {
+  flex: 1; overflow-y: auto;
+  padding: 32px 28px 20px;
+}
+.chat::-webkit-scrollbar { width: 8px; }
+.chat::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+
+.welcome {
+  max-width: 600px; margin: 40px auto;
+  text-align: center;
+}
+.welcome h1 {
+  font-family: 'Fraunces', serif;
+  font-weight: 300;
+  font-size: 42px;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin-bottom: 12px;
+}
+.welcome h1 em { font-style: italic; color: var(--accent); font-weight: 400; }
+.welcome p {
+  color: var(--ink-2);
+  font-size: 15px;
+  margin-bottom: 28px;
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.welcome-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.welcome-action {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  text-align: left;
+  min-width: 180px;
+  transition: all 0.15s;
+}
+.welcome-action:hover { border-color: var(--ink); transform: translateY(-1px); }
+.welcome-action .label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 4px;
+}
+.welcome-action .desc { font-size: 13px; color: var(--ink); }
+
+.msg {
+  max-width: 760px; margin: 0 auto 24px;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+}
+.msg-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-top: 4px;
+}
+.msg.user .msg-tag { color: var(--accent); }
+.msg-body {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.msg-body p { margin-bottom: 0.8em; }
+.msg-body p:last-child { margin-bottom: 0; }
+.msg-body code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  background: var(--paper-2);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.msg-body pre {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  background: var(--paper-2);
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  margin: 12px 0;
+  overflow-x: auto;
+  border-left: 2px solid var(--accent);
+}
+.msg-body strong { font-weight: 600; }
+.msg-body em { font-style: italic; }
+.msg-body ul, .msg-body ol { margin: 8px 0 12px 24px; }
+.msg-body li { margin-bottom: 4px; }
+.msg-body h1, .msg-body h2, .msg-body h3 {
+  font-family: 'Fraunces', serif;
+  font-weight: 500;
+  margin: 18px 0 8px;
+  line-height: 1.2;
+}
+.msg-body h1 { font-size: 22px; }
+.msg-body h2 { font-size: 18px; }
+.msg-body h3 { font-size: 16px; }
+.msg-body blockquote {
+  border-left: 2px solid var(--accent);
+  padding-left: 14px;
+  margin: 10px 0;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.msg-meta {
+  margin-top: 8px;
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+.meta-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.meta-tag.web { color: var(--good); border-color: var(--good); }
+.meta-tag.file { color: var(--accent); border-color: var(--accent); }
+
+.typing {
+  display: inline-flex; gap: 4px; align-items: center;
+}
+.typing span {
+  width: 6px; height: 6px;
+  background: var(--ink-3);
+  border-radius: 50%;
+  animation: dot 1.4s infinite ease-in-out both;
+}
+.typing span:nth-child(1) { animation-delay: -0.32s; }
+.typing span:nth-child(2) { animation-delay: -0.16s; }
+@keyframes dot {
+  0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+/* COMPOSER */
+.composer {
+  border-top: 1px solid var(--line);
+  padding: 16px 28px 20px;
+  background: var(--paper);
+}
+.composer-inner {
+  max-width: 760px; margin: 0 auto;
+  background: var(--paper-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.15s;
+}
+.composer-inner:focus-within { border-color: var(--ink); }
+.composer textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 14px 16px 4px;
+  font: inherit;
+  font-size: 14.5px;
+  resize: none;
+  color: var(--ink);
+  font-family: inherit;
+  min-height: 44px;
+  max-height: 200px;
+}
+.composer-actions {
+  display: flex; align-items: center;
+  padding: 6px 10px 10px 12px;
+  gap: 8px;
+}
+.composer-tool {
+  background: none; border: none; cursor: pointer;
+  padding: 6px;
+  color: var(--ink-3);
+  font-size: 16px;
+  border-radius: 4px;
+  display: flex; align-items: center; gap: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 0.05em;
+}
+.composer-tool:hover { background: var(--paper-3); color: var(--ink); }
+.composer-tool.active { color: var(--good); }
+.composer-spacer { flex: 1; }
+.send-btn {
+  background: var(--ink); color: var(--paper);
+  border: none;
+  padding: 8px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: var(--radius);
+  transition: background 0.15s;
+}
+.send-btn:hover:not(:disabled) { background: var(--accent); }
+.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* MODAL */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(26, 24, 20, 0.5);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.modal-bg.show { display: flex; }
+.modal {
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  max-width: 540px; width: 100%;
+  max-height: 80vh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.modal-header h2 {
+  font-family: 'Fraunces', serif;
+  font-weight: 400;
+  font-size: 22px;
+}
+.modal-close {
+  background: none; border: none; cursor: pointer;
+  font-size: 22px; color: var(--ink-3);
+  line-height: 1;
+}
+.modal-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+.modal-body p { color: var(--ink-2); margin-bottom: 16px; line-height: 1.6; }
+.modal-body label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.modal-body input[type="text"],
+.modal-body input[type="password"],
+.modal-body textarea {
+  width: 100%;
+  background: var(--paper-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  color: var(--ink);
+}
+.modal-body input:focus, .modal-body textarea:focus { border-color: var(--ink); }
+.modal-body textarea { min-height: 200px; resize: vertical; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; }
+.modal-footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  display: flex; justify-content: flex-end; gap: 8px;
+}
+.modal-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink);
+}
+.modal-btn:hover { background: var(--paper-2); }
+.modal-btn.primary {
+  background: var(--ink); color: var(--paper); border-color: var(--ink);
+}
+.modal-btn.primary:hover { background: var(--accent); border-color: var(--accent); }
+
+/* MEMORY ITEMS */
+.memory-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 8px;
+  background: var(--paper-2);
+}
+.memory-item-text { flex: 1; font-size: 13px; color: var(--ink); line-height: 1.5; }
+.memory-empty { text-align: center; color: var(--ink-3); font-style: italic; padding: 30px 0; font-size: 13px; }
+
+.hidden { display: none !important; }
+
+.drag-over {
+  background: var(--paper-3) !important;
+  outline: 2px dashed var(--accent);
+  outline-offset: -8px;
+}
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink); color: var(--paper);
+  padding: 10px 18px;
+  border-radius: var(--radius);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; letter-spacing: 0.05em;
+  z-index: 200;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
+
+@media (max-width: 768px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+  .sidebar.show { display: flex; position: fixed; inset: 0; z-index: 50; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">dossier<span class="brand-mark">.</span></div>
+      <div class="brand-sub">research console</div>
+    </div>
+
+    <div class="sidebar-scroll">
+      <div class="sidebar-section">
+        <span>Conversations</span>
+        <button onclick="newConversation()">+ New</button>
+      </div>
+      <div id="conversations-list"></div>
+
+      <div class="sidebar-section">
+        <span>File library</span>
+        <button onclick="document.getElementById('library-upload').click()">+ Add</button>
+        <input type="file" id="library-upload" multiple style="display:none" onchange="addFilesToLibrary(this.files)">
+      </div>
+      <div id="library-list"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="footer-btn" onclick="openMemory()">Memory</button>
+      <button class="footer-btn" onclick="openSettings()">Settings</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="convo-title" onclick="renameConversation()">Untitled conversation</div>
+      <div class="status-pill" id="api-status">No API key</div>
+    </div>
+
+    <div class="context-bar">
+      <span class="context-label">Context</span>
+      <div id="active-files" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+      <span class="context-empty" id="context-empty">No files attached. Drop files in the composer or pick from library.</span>
+    </div>
+
+    <div class="chat" id="chat" ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleDrop(event)">
+      <div class="welcome" id="welcome">
+        <h1>A research analyst <em>at your desk</em></h1>
+        <p>Upload files, ask questions, and let the agent reason across documents and the live web. Everything stays in your browser.</p>
+        <div class="welcome-actions">
+          <div class="welcome-action" onclick="document.getElementById('library-upload').click()">
+            <div class="label">01 — Upload</div>
+            <div class="desc">PDF, DOCX, XLSX, CSV, JSON, MD, TXT, images</div>
+          </div>
+          <div class="welcome-action" onclick="openSettings()">
+            <div class="label">02 — Connect</div>
+            <div class="desc">Add your Anthropic API key</div>
+          </div>
+          <div class="welcome-action" onclick="document.getElementById('composer-text').focus()">
+            <div class="label">03 — Ask</div>
+            <div class="desc">The agent reads, searches, remembers</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-inner">
+        <textarea id="composer-text" placeholder="Ask anything about your files…" rows="1" onkeydown="handleKeydown(event)" oninput="autosize(this)"></textarea>
+        <div class="composer-actions">
+          <button class="composer-tool" title="Attach files" onclick="document.getElementById('composer-upload').click()">
+            <span>⎘</span> Attach
+          </button>
+          <input type="file" id="composer-upload" multiple style="display:none" onchange="attachToChat(this.files)">
+          <button class="composer-tool" id="web-toggle" title="Toggle web search" onclick="toggleWeb()">
+            <span>⟲</span> Web
+          </button>
+          <button class="composer-tool" id="memory-toggle" title="Toggle agent memory" onclick="toggleMem()">
+            <span>◈</span> Memory
+          </button>
+          <div class="composer-spacer"></div>
+          <button class="send-btn" id="send-btn" onclick="sendMessage()">Send</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-bg" id="settings-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Settings</h2>
+      <button class="modal-close" onclick="closeModal('settings-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <p>Your API key is stored only in this browser's localStorage. It's sent directly to Anthropic's API — never to any other server.</p>
+      <label for="api-key-input">Anthropic API key</label>
+      <input type="password" id="api-key-input" placeholder="sk-ant-...">
+      <p style="font-size:12px; margin-top:8px; color:var(--ink-3);">Get one at <span style="color:var(--accent)">console.anthropic.com</span></p>
+
+      <label for="model-input" style="margin-top:20px;">Model</label>
+      <input type="text" id="model-input" placeholder="claude-sonnet-4-6">
+
+      <label style="margin-top:20px;">Danger zone</label>
+      <button class="modal-btn" style="color:var(--accent); border-color:var(--accent)" onclick="wipeEverything()">Wipe all data</button>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn" onclick="closeModal('settings-modal')">Cancel</button>
+      <button class="modal-btn primary" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- MEMORY MODAL -->
+<div class="modal-bg" id="memory-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Agent memory</h2>
+      <button class="modal-close" onclick="closeModal('memory-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <p>Facts the agent remembers across all conversations. Edit freely — one per line.</p>
+      <textarea id="memory-text" placeholder="e.g.&#10;The user prefers concise answers.&#10;The user is studying finance.&#10;Their main project is called Cinderella."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn" onclick="closeModal('memory-modal')">Cancel</button>
+      <button class="modal-btn primary" onclick="saveMemory()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== STATE ====================
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const STORAGE = {
+  apiKey: 'dossier.apiKey',
+  model: 'dossier.model',
+  memory: 'dossier.memory',
+  library: 'dossier.library',
+  conversations: 'dossier.conversations',
+  activeId: 'dossier.activeId',
+  webSearch: 'dossier.webSearch',
+  useMemory: 'dossier.useMemory'
+};
+
+let state = {
+  apiKey: localStorage.getItem(STORAGE.apiKey) || '',
+  model: localStorage.getItem(STORAGE.model) || 'claude-sonnet-4-6',
+  memory: localStorage.getItem(STORAGE.memory) || '',
+  library: JSON.parse(localStorage.getItem(STORAGE.library) || '[]'),
+  conversations: JSON.parse(localStorage.getItem(STORAGE.conversations) || '[]'),
+  activeId: localStorage.getItem(STORAGE.activeId) || null,
+  webSearch: localStorage.getItem(STORAGE.webSearch) === 'true',
+  useMemory: localStorage.getItem(STORAGE.useMemory) !== 'false',
+  activeFiles: []
+};
+
+// ==================== UTIL ====================
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function save(key, val) { localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val)); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderMarkdown(text) {
+  let html = escapeHtml(text);
+  // code blocks
+  html = html.replace(/```([\s\S]*?)```/g, (_, c) => `<pre>${c.trim()}</pre>`);
+  // inline code
+  html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  // headings
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  // bold + italic
+  html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/(?<![*])\*([^*\n]+)\*(?![*])/g, '<em>$1</em>');
+  // blockquote
+  html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+  // bullet lists
+  html = html.replace(/^(?:- |\* )(.+)$/gm, '<li>$1</li>');
+  html = html.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
+  // numbered lists
+  html = html.replace(/^\d+\.\s(.+)$/gm, '<oli>$1</oli>');
+  html = html.replace(/(<oli>.*<\/oli>\n?)+/g, m => `<ol>${m.replace(/oli/g, 'li')}</ol>`);
+  // paragraphs
+  html = html.split(/\n\n+/).map(p => {
+    if (p.match(/^<(h\d|ul|ol|pre|blockquote)/)) return p;
+    return `<p>${p.replace(/\n/g, '<br>')}</p>`;
+  }).join('');
+  return html;
+}
+
+// ==================== FILE PARSING ====================
+async function parseFile(file) {
+  const name = file.name;
+  const ext = name.split('.').pop().toLowerCase();
+  const size = file.size;
+
+  if (['txt', 'md', 'csv', 'tsv', 'json', 'log', 'xml', 'html', 'py', 'js', 'ts', 'css'].includes(ext)) {
+    const text = await file.text();
+    return { name, ext, size, type: 'text', content: text };
+  }
+
+  if (ext === 'pdf') {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      text += `\n\n--- Page ${i} ---\n` + tc.items.map(it => it.str).join(' ');
+    }
+    return { name, ext, size, type: 'text', content: text.trim() };
+  }
+
+  if (ext === 'docx') {
+    const buf = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer: buf });
+    return { name, ext, size, type: 'text', content: result.value };
+  }
+
+  if (['xlsx', 'xls'].includes(ext)) {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    let text = '';
+    wb.SheetNames.forEach(sn => {
+      text += `\n\n=== Sheet: ${sn} ===\n`;
+      text += XLSX.utils.sheet_to_csv(wb.Sheets[sn]);
+    });
+    return { name, ext, size, type: 'text', content: text.trim() };
+  }
+
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) {
+    const dataUrl = await new Promise(res => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.readAsDataURL(file);
+    });
+    return { name, ext, size, type: 'image', content: dataUrl };
+  }
+
+  throw new Error(`Unsupported file type: .${ext}`);
+}
+
+// ==================== LIBRARY ====================
+async function addFilesToLibrary(files) {
+  for (const file of files) {
+    try {
+      const parsed = await parseFile(file);
+      const item = { id: uid(), ...parsed, added: Date.now() };
+      state.library.unshift(item);
+      // also attach immediately
+      if (!state.activeFiles.find(f => f.name === parsed.name)) {
+        state.activeFiles.push(item);
+      }
+      toast(`Loaded: ${parsed.name}`);
+    } catch (e) {
+      toast(`Failed: ${file.name} — ${e.message}`);
+    }
+  }
+  save(STORAGE.library, state.library);
+  renderLibrary();
+  renderActiveFiles();
+}
+
+function attachFromLibrary(id) {
+  const item = state.library.find(f => f.id === id);
+  if (!item) return;
+  if (state.activeFiles.find(f => f.id === id)) return toast('Already attached');
+  state.activeFiles.push(item);
+  renderActiveFiles();
+  renderLibrary();
+}
+
+function detachFile(id) {
+  state.activeFiles = state.activeFiles.filter(f => f.id !== id);
+  renderActiveFiles();
+  renderLibrary();
+}
+
+function deleteFromLibrary(id) {
+  if (!confirm('Remove from library? Active conversations using it keep their copy.')) return;
+  state.library = state.library.filter(f => f.id !== id);
+  state.activeFiles = state.activeFiles.filter(f => f.id !== id);
+  save(STORAGE.library, state.library);
+  renderLibrary();
+  renderActiveFiles();
+}
+
+function renderLibrary() {
+  const el = document.getElementById('library-list');
+  if (!state.library.length) {
+    el.innerHTML = '<div style="padding: 10px 22px; color: var(--ink-3); font-size: 12px; font-style: italic;">No files yet</div>';
+    return;
+  }
+  el.innerHTML = state.library.map(f => {
+    const icon = iconFor(f.ext);
+    const active = state.activeFiles.find(a => a.id === f.id) ? 'active' : '';
+    return `<div class="list-item ${active}" onclick="attachFromLibrary('${f.id}')" title="${escapeHtml(f.name)}">
+      <span class="icon">${icon}</span>
+      <span class="label">${escapeHtml(f.name)}</span>
+      <span class="actions">
+        <button class="icon-btn" onclick="event.stopPropagation(); deleteFromLibrary('${f.id}')" title="Remove">✕</button>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function iconFor(ext) {
+  if (['pdf'].includes(ext)) return '⊜';
+  if (['docx', 'doc'].includes(ext)) return '⊟';
+  if (['xlsx', 'xls', 'csv', 'tsv'].includes(ext)) return '⊞';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return '◫';
+  if (['json'].includes(ext)) return '⌬';
+  if (['md', 'txt'].includes(ext)) return '⊡';
+  return '◉';
+}
+
+function renderActiveFiles() {
+  const wrap = document.getElementById('active-files');
+  const empty = document.getElementById('context-empty');
+  if (!state.activeFiles.length) {
+    wrap.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+  wrap.innerHTML = state.activeFiles.map(f => `
+    <span class="file-chip">${iconFor(f.ext)} ${escapeHtml(f.name)} <span class="x" onclick="detachFile('${f.id}')">×</span></span>
+  `).join('');
+}
+
+// ==================== CONVERSATIONS ====================
+function newConversation() {
+  const convo = { id: uid(), title: 'Untitled conversation', messages: [], files: [], created: Date.now() };
+  state.conversations.unshift(convo);
+  state.activeId = convo.id;
+  state.activeFiles = [];
+  save(STORAGE.conversations, state.conversations);
+  save(STORAGE.activeId, state.activeId);
+  renderConversations();
+  renderChat();
+  renderActiveFiles();
+  document.getElementById('composer-text').focus();
+}
+
+function loadConversation(id) {
+  const c = state.conversations.find(x => x.id === id);
+  if (!c) return;
+  state.activeId = id;
+  state.activeFiles = c.files || [];
+  save(STORAGE.activeId, id);
+  renderConversations();
+  renderChat();
+  renderActiveFiles();
+}
+
+function deleteConversation(id) {
+  if (!confirm('Delete this conversation?')) return;
+  state.conversations = state.conversations.filter(c => c.id !== id);
+  if (state.activeId === id) {
+    state.activeId = state.conversations[0]?.id || null;
+    state.activeFiles = state.activeId ? (state.conversations[0].files || []) : [];
+  }
+  save(STORAGE.conversations, state.conversations);
+  save(STORAGE.activeId, state.activeId);
+  renderConversations();
+  renderChat();
+  renderActiveFiles();
+}
+
+function exportConversation(id) {
+  const c = state.conversations.find(x => x.id === id);
+  if (!c) return;
+  let md = `# ${c.title}\n\n_Exported ${new Date().toISOString()}_\n\n`;
+  c.messages.forEach(m => {
+    md += `## ${m.role === 'user' ? 'You' : 'Agent'}\n\n${m.content}\n\n---\n\n`;
+  });
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${c.title.replace(/[^a-z0-9]/gi, '_')}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function renameConversation() {
+  const el = document.getElementById('convo-title');
+  const c = state.conversations.find(x => x.id === state.activeId);
+  if (!c) return;
+  const current = c.title;
+  el.innerHTML = `<input type="text" value="${escapeHtml(current)}" id="rename-input">`;
+  const inp = document.getElementById('rename-input');
+  inp.focus(); inp.select();
+  const commit = () => {
+    c.title = inp.value.trim() || 'Untitled conversation';
+    save(STORAGE.conversations, state.conversations);
+    renderConversations();
+    el.textContent = c.title;
+  };
+  inp.addEventListener('blur', commit);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { inp.blur(); }
+    if (e.key === 'Escape') { el.textContent = current; }
+  });
+}
+
+function renderConversations() {
+  const el = document.getElementById('conversations-list');
+  if (!state.conversations.length) {
+    el.innerHTML = '<div style="padding: 10px 22px; color: var(--ink-3); font-size: 12px; font-style: italic;">No conversations</div>';
+    return;
+  }
+  el.innerHTML = state.conversations.map(c => {
+    const active = c.id === state.activeId ? 'active' : '';
+    return `<div class="list-item ${active}" onclick="loadConversation('${c.id}')">
+      <span class="icon">◐</span>
+      <span class="label">${escapeHtml(c.title)}</span>
+      <span class="actions">
+        <button class="icon-btn" onclick="event.stopPropagation(); exportConversation('${c.id}')" title="Export">↓</button>
+        <button class="icon-btn" onclick="event.stopPropagation(); deleteConversation('${c.id}')" title="Delete">✕</button>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+// ==================== CHAT ====================
+function renderChat() {
+  const chat = document.getElementById('chat');
+  const welcome = document.getElementById('welcome');
+  const title = document.getElementById('convo-title');
+  const c = state.conversations.find(x => x.id === state.activeId);
+
+  if (!c || !c.messages.length) {
+    title.textContent = c?.title || 'Untitled conversation';
+    chat.innerHTML = '';
+    chat.appendChild(welcome);
+    welcome.classList.remove('hidden');
+    return;
+  }
+
+  welcome.classList.add('hidden');
+  title.textContent = c.title;
+  chat.innerHTML = c.messages.map(m => renderMessage(m)).join('');
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function renderMessage(m) {
+  const tag = m.role === 'user' ? 'You' : 'Agent';
+  const body = m.role === 'user' ? `<p>${escapeHtml(m.content).replace(/\n/g, '<br>')}</p>` : renderMarkdown(m.content);
+  let meta = '';
+  if (m.meta) {
+    const parts = [];
+    if (m.meta.files?.length) parts.push(`<span class="meta-tag file">${m.meta.files.length} file${m.meta.files.length>1?'s':''}</span>`);
+    if (m.meta.web) parts.push(`<span class="meta-tag web">Web search</span>`);
+    if (m.meta.memory) parts.push(`<span class="meta-tag">Memory</span>`);
+    if (parts.length) meta = `<div class="msg-meta">${parts.join('')}</div>`;
+  }
+  return `<div class="msg ${m.role}"><div class="msg-tag">${tag}</div><div class="msg-body">${body}${meta}</div></div>`;
+}
+
+function appendThinking() {
+  const chat = document.getElementById('chat');
+  const id = 'thinking-' + uid();
+  chat.insertAdjacentHTML('beforeend', `
+    <div class="msg assistant" id="${id}">
+      <div class="msg-tag">Agent</div>
+      <div class="msg-body"><div class="typing"><span></span><span></span><span></span></div></div>
+    </div>
+  `);
+  chat.scrollTop = chat.scrollHeight;
+  return id;
+}
+
+// ==================== SEND ====================
+function ensureConversation() {
+  if (!state.activeId || !state.conversations.find(c => c.id === state.activeId)) {
+    newConversation();
+  }
+}
+
+async function sendMessage() {
+  const ta = document.getElementById('composer-text');
+  const text = ta.value.trim();
+  if (!text) return;
+  if (!state.apiKey) return openSettings();
+
+  ensureConversation();
+  const convo = state.conversations.find(c => c.id === state.activeId);
+  convo.files = state.activeFiles;
+
+  // auto-title from first message
+  if (convo.messages.length === 0 && convo.title === 'Untitled conversation') {
+    convo.title = text.slice(0, 40) + (text.length > 40 ? '…' : '');
+    document.getElementById('convo-title').textContent = convo.title;
+  }
+
+  const userMsg = {
+    role: 'user',
+    content: text,
+    meta: {
+      files: state.activeFiles.map(f => f.name),
+      web: state.webSearch,
+      memory: state.useMemory && state.memory.trim().length > 0
+    }
+  };
+  convo.messages.push(userMsg);
+
+  ta.value = '';
+  autosize(ta);
+  renderChat();
+  save(STORAGE.conversations, state.conversations);
+
+  const thinkingId = appendThinking();
+  document.getElementById('send-btn').disabled = true;
+
+  try {
+    const reply = await callClaude(convo);
+    document.getElementById(thinkingId).remove();
+
+    convo.messages.push({
+      role: 'assistant',
+      content: reply.text,
+      meta: {
+        web: reply.usedWeb,
+        memory: state.useMemory && state.memory.trim().length > 0
+      }
+    });
+    save(STORAGE.conversations, state.conversations);
+    renderChat();
+    renderConversations();
+  } catch (e) {
+    document.getElementById(thinkingId).remove();
+    convo.messages.push({
+      role: 'assistant',
+      content: `**Something went wrong.**\n\n\`\`\`\n${e.message}\n\`\`\`\n\nCheck your API key in Settings, and confirm the model name is valid.`
+    });
+    save(STORAGE.conversations, state.conversations);
+    renderChat();
+  } finally {
+    document.getElementById('send-btn').disabled = false;
+  }
+}
+
+async function callClaude(convo) {
+  // Build system prompt
+  let system = `You are Dossier, a meticulous research analyst helping the user reason about files and data. Be direct, structured, and concise. Use markdown formatting (headings, lists, code blocks) when helpful. When citing a file, name it explicitly.`;
+
+  if (state.useMemory && state.memory.trim()) {
+    system += `\n\n## Persistent memory about the user\n${state.memory.trim()}`;
+  }
+
+  // Build messages with file context attached to first user message
+  const apiMessages = [];
+  const textFiles = state.activeFiles.filter(f => f.type === 'text');
+  const imageFiles = state.activeFiles.filter(f => f.type === 'image');
+
+  let fileContext = '';
+  if (textFiles.length) {
+    fileContext = '\n\n## Attached files\n\n';
+    textFiles.forEach(f => {
+      const truncated = f.content.length > 30000 ? f.content.slice(0, 30000) + '\n\n[...truncated]' : f.content;
+      fileContext += `### ${f.name}\n\`\`\`\n${truncated}\n\`\`\`\n\n`;
+    });
+  }
+
+  convo.messages.forEach((m, idx) => {
+    if (m.role === 'user') {
+      const content = [];
+      // attach images to the latest user message
+      if (idx === convo.messages.length - 1 && imageFiles.length) {
+        imageFiles.forEach(img => {
+          const [meta, data] = img.content.split(',');
+          const mediaType = meta.match(/data:(.*?);/)[1];
+          content.push({
+            type: 'image',
+            source: { type: 'base64', media_type: mediaType, data }
+          });
+        });
+      }
+      // attach file context to the latest user message
+      const isLast = idx === convo.messages.length - 1;
+      content.push({
+        type: 'text',
+        text: m.content + (isLast && fileContext ? fileContext : '')
+      });
+      apiMessages.push({ role: 'user', content });
+    } else {
+      apiMessages.push({ role: 'assistant', content: m.content });
+    }
+  });
+
+  const body = {
+    model: state.model,
+    max_tokens: 2048,
+    system,
+    messages: apiMessages
+  };
+
+  if (state.webSearch) {
+    body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
+  }
+
+  async function doFetch(bodyObj) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': state.apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify(bodyObj)
+    });
+    if (!r.ok) {
+      const err = await r.text();
+      let msg = `API error ${r.status}`;
+      try { msg = JSON.parse(err).error?.message || msg; } catch {}
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+
+  // First call
+  let data = await doFetch(body);
+  let text = '';
+  let usedWeb = false;
+
+  // Handle multi-turn: if stop_reason is tool_use (web search), loop
+  let safety = 0;
+  while (data.stop_reason === 'tool_use' && safety < 5) {
+    safety++;
+    usedWeb = true;
+    // Add assistant turn with tool_use blocks
+    const assistantTurn = { role: 'assistant', content: data.content };
+    // Build tool_result blocks
+    const toolResults = data.content
+      .filter(b => b.type === 'tool_use' || b.type === 'server_tool_use')
+      .map(b => ({
+        type: 'tool_result',
+        tool_use_id: b.id,
+        content: b.type === 'server_tool_use' ? (b.output || '') : ''
+      }));
+    const userTurn = { role: 'user', content: toolResults };
+    body.messages = [...body.messages, assistantTurn, userTurn];
+    data = await doFetch(body);
+  }
+
+  for (const block of data.content) {
+    if (block.type === 'text') text += block.text;
+  }
+
+  return { text: text.trim() || '(empty response)', usedWeb };
+}
+
+// ==================== TOGGLES ====================
+function toggleWeb() {
+  state.webSearch = !state.webSearch;
+  save(STORAGE.webSearch, String(state.webSearch));
+  document.getElementById('web-toggle').classList.toggle('active', state.webSearch);
+  toast(state.webSearch ? 'Web search on' : 'Web search off');
+}
+
+function toggleMem() {
+  state.useMemory = !state.useMemory;
+  save(STORAGE.useMemory, String(state.useMemory));
+  document.getElementById('memory-toggle').classList.toggle('active', state.useMemory);
+  toast(state.useMemory ? 'Memory on' : 'Memory off');
+}
+
+// ==================== ATTACHMENTS ====================
+async function attachToChat(files) {
+  await addFilesToLibrary(files);
+  document.getElementById('composer-upload').value = '';
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('chat').classList.remove('drag-over');
+  if (e.dataTransfer.files.length) addFilesToLibrary(e.dataTransfer.files);
+}
+
+// ==================== MODALS ====================
+function openSettings() {
+  document.getElementById('api-key-input').value = state.apiKey;
+  document.getElementById('model-input').value = state.model;
+  document.getElementById('settings-modal').classList.add('show');
+}
+
+function saveSettings() {
+  state.apiKey = document.getElementById('api-key-input').value.trim();
+  state.model = document.getElementById('model-input').value.trim() || 'claude-sonnet-4-6';
+  save(STORAGE.apiKey, state.apiKey);
+  save(STORAGE.model, state.model);
+  updateApiStatus();
+  closeModal('settings-modal');
+  toast('Settings saved');
+}
+
+function openMemory() {
+  document.getElementById('memory-text').value = state.memory;
+  document.getElementById('memory-modal').classList.add('show');
+}
+
+function saveMemory() {
+  state.memory = document.getElementById('memory-text').value;
+  save(STORAGE.memory, state.memory);
+  closeModal('memory-modal');
+  toast('Memory updated');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+function wipeEverything() {
+  if (!confirm('This will delete all conversations, files, memory, and settings. Continue?')) return;
+  Object.values(STORAGE).forEach(k => localStorage.removeItem(k));
+  location.reload();
+}
+
+// ==================== INIT ====================
+function updateApiStatus() {
+  const el = document.getElementById('api-status');
+  if (state.apiKey) {
+    el.textContent = 'Connected';
+    el.className = 'status-pill ok';
+  } else {
+    el.textContent = 'No API key';
+    el.className = 'status-pill warn';
+  }
+}
+
+function autosize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+}
+
+function handleKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+// Init render
+updateApiStatus();
+renderConversations();
+renderLibrary();
+document.getElementById('web-toggle').classList.toggle('active', state.webSearch);
+document.getElementById('memory-toggle').classList.toggle('active', state.useMemory);
+
+if (state.activeId && state.conversations.find(c => c.id === state.activeId)) {
+  loadConversation(state.activeId);
+} else if (state.conversations.length) {
+  loadConversation(state.conversations[0].id);
+}
+
+// Global drop on whole window
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+</script>
+</body>
+</html>
